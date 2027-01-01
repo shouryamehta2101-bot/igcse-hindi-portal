@@ -1,27 +1,71 @@
 import os
 import json
 import asyncio
+import traceback
 from flask import Flask, render_template, request, jsonify, send_from_directory, Response
 from werkzeug.utils import secure_filename
 from playwright.async_api import async_playwright
 
 from generator import get_all_preset_papers, get_paper_by_id, generate_custom_paper, evaluate_student_answers
 
-app = Flask(__name__)
-app.config['UPLOAD_FOLDER'] = os.path.join(app.root_path, 'static', 'uploads')
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB max upload
-os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+# Auto-detect whether templates/static are inside folders or in the root!
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates') if os.path.exists(os.path.join(BASE_DIR, 'templates', 'index.html')) else BASE_DIR
+STATIC_DIR = os.path.join(BASE_DIR, 'static') if os.path.exists(os.path.join(BASE_DIR, 'static', 'css', 'styles.css')) else BASE_DIR
 
-# Persistent Paper Store
-PAPERS_STORE_FILE = os.path.join(app.root_path, 'static', 'data', 'created_papers_store.json')
-os.makedirs(os.path.dirname(PAPERS_STORE_FILE), exist_ok=True)
+app = Flask(
+    __name__,
+    template_folder=TEMPLATES_DIR,
+    static_folder=STATIC_DIR,
+    static_url_path='/static'
+)
+
+# Robust Error Handler to print & show exact error instead of silent 500
+@app.errorhandler(500)
+def internal_error(e):
+    err_tb = traceback.format_exc()
+    print("=== 500 INTERNAL SERVER ERROR TRACEBACK ===")
+    print(err_tb)
+    return f"""<!DOCTYPE html>
+<html>
+<head><title>500 Application Error</title></head>
+<body style="font-family: monospace; padding: 30px; background: #fff1f2; color: #881337;">
+    <h2 style="color: #be123c;">Application Error (500)</h2>
+    <p><strong>Exception Details:</strong></p>
+    <pre style="background: #ffffff; border: 1px solid #fecdd3; padding: 16px; border-radius: 6px; overflow-x: auto;">{err_tb}</pre>
+    <p><a href="/" style="color: #be123c; text-decoration: underline;">&larr; Return to Dashboard</a></p>
+</body>
+</html>""", 500
+
+# Route fallbacks for CSS and JS whether called from /styles.css or /static/css/styles.css
+@app.route('/styles.css')
+@app.route('/static/css/styles.css')
+def serve_styles():
+    if os.path.exists(os.path.join(BASE_DIR, 'static', 'css', 'styles.css')):
+        return send_from_directory(os.path.join(BASE_DIR, 'static', 'css'), 'styles.css')
+    return send_from_directory(BASE_DIR, 'styles.css')
+
+@app.route('/main.js')
+@app.route('/static/js/main.js')
+def serve_main_js():
+    if os.path.exists(os.path.join(BASE_DIR, 'static', 'js', 'main.js')):
+        return send_from_directory(os.path.join(BASE_DIR, 'static', 'js'), 'main.js')
+    return send_from_directory(BASE_DIR, 'main.js')
+
+UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+
+PAPERS_STORE_FILE = os.path.join(BASE_DIR, 'created_papers_store.json')
 
 def load_stored_papers():
     if os.path.exists(PAPERS_STORE_FILE):
         try:
             with open(PAPERS_STORE_FILE, 'r', encoding='utf-8') as f:
                 return json.load(f)
-        except Exception:
+        except Exception as e:
+            print("Notice: Could not load stored papers:", e)
             return {}
     return {}
 
@@ -32,7 +76,7 @@ def save_stored_paper(paper):
         with open(PAPERS_STORE_FILE, 'w', encoding='utf-8') as f:
             json.dump(papers, f, ensure_ascii=False, indent=2)
     except Exception as e:
-        print("Error persisting paper:", e)
+        print("Notice: Could not persist paper to disk (non-fatal):", e)
 
 CREATED_PAPERS = load_stored_papers()
 
@@ -97,7 +141,7 @@ def api_upload_answer_image():
     save_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
     file.save(save_path)
 
-    rel_url = f"/static/uploads/{filename}"
+    rel_url = f"/uploads/{filename}"
 
     meta_file = os.path.join(app.config['UPLOAD_FOLDER'], f"{paper_id}_submissions.json")
     submissions = []
@@ -124,6 +168,17 @@ def api_upload_answer_image():
         "filename": filename
     })
 
+@app.route('/uploads/<path:filename>')
+def serve_uploads(filename):
+    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+
+@app.route('/paper/<paper_id>/mark_scheme')
+def paper_mark_scheme(paper_id):
+    paper = retrieve_paper(paper_id)
+    if not paper:
+        return "Exam Paper Not Found", 404
+    return render_template('cambridge_mark_scheme.html', paper=paper)
+
 @app.route('/paper/<paper_id>/official_booklet')
 def official_booklet(paper_id):
     paper = retrieve_paper(paper_id)
@@ -138,15 +193,19 @@ def download_pdf(paper_id):
     if not paper:
         return "Exam Paper Not Found", 404
 
+    port = int(os.environ.get('PORT', 10000))
+
     async def generate_pdf_bytes():
         async with async_playwright() as p:
             browser = await p.chromium.launch(args=['--no-sandbox', '--disable-setuid-sandbox'])
             page = await browser.new_page()
             
             if mode == 'official_booklet' or mode == 'print_qp':
-                url = f"http://127.0.0.1:5000/paper/{paper_id}/official_booklet"
+                url = f"http://127.0.0.1:{port}/paper/{paper_id}/official_booklet"
+            elif mode == 'mark_scheme':
+                url = f"http://127.0.0.1:{port}/paper/{paper_id}/mark_scheme"
             else:
-                url = f"http://127.0.0.1:5000/paper/{paper_id}?mode={mode}&pdf_render=1"
+                url = f"http://127.0.0.1:{port}/paper/{paper_id}?mode={mode}&pdf_render=1"
                 
             await page.goto(url, wait_until='networkidle')
             pdf_data = await page.pdf(
@@ -183,4 +242,5 @@ def syllabus_guide():
     return render_template('syllabus_guide.html')
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    port = int(os.environ.get('PORT', 10000))
+    app.run(host='0.0.0.0', port=port, debug=False)
