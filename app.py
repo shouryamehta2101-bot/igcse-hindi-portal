@@ -1,10 +1,7 @@
 import os
 import json
-import asyncio
 import traceback
 from flask import Flask, render_template, request, jsonify, send_from_directory, Response
-from werkzeug.utils import secure_filename
-from playwright.async_api import async_playwright
 
 from generator import get_all_preset_papers, get_paper_by_id, generate_custom_paper, evaluate_student_answers
 
@@ -19,23 +16,6 @@ app = Flask(
     static_folder=STATIC_DIR,
     static_url_path='/static'
 )
-
-# Robust Error Handler to print & show exact error instead of silent 500
-@app.errorhandler(500)
-def internal_error(e):
-    err_tb = traceback.format_exc()
-    print("=== 500 INTERNAL SERVER ERROR TRACEBACK ===")
-    print(err_tb)
-    return f"""<!DOCTYPE html>
-<html>
-<head><title>500 Application Error</title></head>
-<body style="font-family: monospace; padding: 30px; background: #fff1f2; color: #881337;">
-    <h2 style="color: #be123c;">Application Error (500)</h2>
-    <p><strong>Exception Details:</strong></p>
-    <pre style="background: #ffffff; border: 1px solid #fecdd3; padding: 16px; border-radius: 6px; overflow-x: auto;">{err_tb}</pre>
-    <p><a href="/" style="color: #be123c; text-decoration: underline;">&larr; Return to Dashboard</a></p>
-</body>
-</html>""", 500
 
 # Route fallbacks for CSS and JS whether called from /styles.css or /static/css/styles.css
 @app.route('/styles.css')
@@ -64,8 +44,7 @@ def load_stored_papers():
         try:
             with open(PAPERS_STORE_FILE, 'r', encoding='utf-8') as f:
                 return json.load(f)
-        except Exception as e:
-            print("Notice: Could not load stored papers:", e)
+        except Exception:
             return {}
     return {}
 
@@ -76,7 +55,7 @@ def save_stored_paper(paper):
         with open(PAPERS_STORE_FILE, 'w', encoding='utf-8') as f:
             json.dump(papers, f, ensure_ascii=False, indent=2)
     except Exception as e:
-        print("Notice: Could not persist paper to disk (non-fatal):", e)
+        print("Storage notice:", e)
 
 CREATED_PAPERS = load_stored_papers()
 
@@ -136,32 +115,13 @@ def api_upload_answer_image():
     exercise_id = request.form.get('exercise_id', 'ex5')
     notes = request.form.get('notes', '')
 
+    from werkzeug.utils import secure_filename
     safe_name = secure_filename(file.filename)
     filename = f"{paper_id}_{exercise_id}_{safe_name}"
     save_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
     file.save(save_path)
 
     rel_url = f"/uploads/{filename}"
-
-    meta_file = os.path.join(app.config['UPLOAD_FOLDER'], f"{paper_id}_submissions.json")
-    submissions = []
-    if os.path.exists(meta_file):
-        try:
-            with open(meta_file, 'r', encoding='utf-8') as f:
-                submissions = json.load(f)
-        except Exception:
-            submissions = []
-    
-    submissions.append({
-        "filename": filename,
-        "url": rel_url,
-        "exercise_id": exercise_id,
-        "notes": notes
-    })
-    
-    with open(meta_file, 'w', encoding='utf-8') as f:
-        json.dump(submissions, f, ensure_ascii=False, indent=2)
-
     return jsonify({
         "status": "success",
         "file_url": rel_url,
@@ -185,56 +145,6 @@ def official_booklet(paper_id):
     if not paper:
         return "Exam Paper Not Found", 404
     return render_template('cambridge_official_booklet.html', paper=paper)
-
-@app.route('/api/download_pdf/<paper_id>')
-def download_pdf(paper_id):
-    mode = request.args.get('mode', 'official_booklet')
-    paper = retrieve_paper(paper_id)
-    if not paper:
-        return "Exam Paper Not Found", 404
-
-    port = int(os.environ.get('PORT', 10000))
-
-    async def generate_pdf_bytes():
-        async with async_playwright() as p:
-            browser = await p.chromium.launch(args=['--no-sandbox', '--disable-setuid-sandbox'])
-            page = await browser.new_page()
-            
-            if mode == 'official_booklet' or mode == 'print_qp':
-                url = f"http://127.0.0.1:{port}/paper/{paper_id}/official_booklet"
-            elif mode == 'mark_scheme':
-                url = f"http://127.0.0.1:{port}/paper/{paper_id}/mark_scheme"
-            else:
-                url = f"http://127.0.0.1:{port}/paper/{paper_id}?mode={mode}&pdf_render=1"
-                
-            await page.goto(url, wait_until='networkidle')
-            pdf_data = await page.pdf(
-                format='A4',
-                print_background=True,
-                margin={'top': '12mm', 'bottom': '12mm', 'left': '14mm', 'right': '14mm'}
-            )
-            await browser.close()
-            return pdf_data
-
-    try:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        pdf_bytes = loop.run_until_complete(generate_pdf_bytes())
-        loop.close()
-
-        suffix = "Official_Booklet" if (mode == 'official_booklet' or mode == 'print_qp') else "Mark_Scheme"
-        filename = f"Cambridge_IGCSE_Hindi_0549_{paper_id}_{suffix}.pdf"
-
-        return Response(
-            pdf_bytes,
-            mimetype="application/pdf",
-            headers={
-                "Content-Disposition": f"attachment; filename=\"{filename}\"",
-                "Content-Type": "application/pdf"
-            }
-        )
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route('/guide')
 @app.route('/syllabus')
