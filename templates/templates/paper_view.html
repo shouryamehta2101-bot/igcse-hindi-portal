@@ -36,6 +36,9 @@
                 <button onclick="downloadPaperPDF('{{ paper.id }}', this)" class="btn btn-download btn-xs" title="Download the full question paper in official Cambridge board examination booklet format">
                     <span class="material-symbols-outlined btn-icon">download</span>Download Question Paper (PDF)
                 </button>
+                <button onclick="downloadMarkSchemePDF('{{ paper.id }}', this)" class="btn btn-secondary btn-xs" style="border: 1px solid #78716c; color: #1c1917;" title="Download official Cambridge Mark Scheme (अंक योजना) PDF">
+                    <span class="material-symbols-outlined btn-icon">fact_check</span>Download Mark Scheme (PDF)
+                </button>
                 <a href="/paper/{{ paper.id }}/official_booklet" class="btn btn-outline btn-xs" title="Preview the official board booklet layout before printing or saving">
                     <span class="material-symbols-outlined btn-icon">visibility</span>Preview Board Booklet
                 </a>
@@ -51,7 +54,9 @@
 
     <div class="container paper-wrapper">
 
-        <!-- MODE: QUESTION PAPER (Interactive or Print) -->
+        <!-- ==========================================================
+             MODE: QUESTION PAPER (Interactive or Print)
+             ========================================================== -->
         {% if mode != 'print_ms' %}
 
         <!-- Cambridge Assessment International Education Booklet Cover Header -->
@@ -104,7 +109,9 @@
 
         <form id="interactive-exam-form">
 
-            <!-- EXERCISE 1 (अभ्यास 1) -->
+            <!-- ========================================================
+                 EXERCISE 1 (अभ्यास 1) - Short Written Answers [8 Marks]
+                 ======================================================== -->
             {% set ex1 = paper.exercises[0] %}
             <div class="exercise-block" id="ex1-block">
                 <div class="exercise-header">
@@ -116,6 +123,7 @@
                     {{ ex1.instruction or ex1.rubric or "दिए गए गद्यांश को ध्यानपूर्वक पढ़िए और नीचे दिए गए प्रश्नों के संक्षिप्त उत्तर लिखिए।" }}
                 </div>
 
+                <!-- Passage Box -->
                 <div class="reading-passage-box">
                     {% if ex1.passage_title %}
                     <h4 class="passage-title">{{ ex1.passage_title }}</h4>
@@ -135,6 +143,7 @@
                     </div>
                 </div>
 
+                <!-- Questions List -->
                 <div class="questions-list">
                     {% for q in ex1.questions %}
                     <div class="question-row">
@@ -154,7 +163,10 @@
                 </div>
             </div>
 
-            <!-- EXERCISE 2 (अभ्यास 2) -->
+            <!-- ========================================================
+                 EXERCISE 2 (अभ्यास 2) - Unified Multiple Matching [9 Marks]
+                 Continuous single reading text divided by sections A, B, C, D
+                 ======================================================== -->
             {% set ex2 = paper.exercises[1] %}
             <div class="exercise-block" id="ex2-block">
                 <div class="exercise-header">
@@ -163,9 +175,10 @@
                 </div>
 
                 <div class="rubric-instruction">
-                    {{ ex2.instruction or ex2.rubric or "नीचे दिए गए आलेख (A–D) को पढ़िए और प्रश्न 7(a)–(i) के उत्तर दीजिए।" }}
+                    {{ ex2.instruction or ex2.rubric or "नीचे दिए गए आलेख (A–D) को पढ़िए और प्रश्न 7(a)–(i) के उत्तर दीजिए। प्रत्येक कथन के लिए सही व्यक्ति/अंश A, B, C या D चुनिए।" }}
                 </div>
 
+                <!-- Unified Single Article with Continuous Sections A, B, C, D -->
                 <div class="matching-continuous-article">
                     {% for sec in ex2.sections %}
                     <div class="matching-unified-section">
@@ -178,6 +191,7 @@
                     {% endfor %}
                 </div>
 
+                <!-- Multiple Matching Statements Table/Form -->
                 <div class="matching-questions-box" style="margin-top: 24px;">
                     <h4 style="margin-bottom: 14px; font-size: 15.5px; color: var(--crimson-dark); font-weight: 800;">
                         प्रश्‍न 7: निम्नलिखित कथनों के लिए सही व्यक्ति (A, B, C या D) चुनिए:
@@ -203,7 +217,9 @@
                 </div>
             </div>
 
-            <!-- EXERCISE 3 (अभ्यास 3) -->
+            <!-- ========================================================
+                 EXERCISE 3 (अभ्यास 3) - Note-Making [7 Marks]
+                 ======================================================== -->
             {% set ex3 = paper.exercises[2] %}
             <div class="exercise-block" id="ex3-block">
                 <div class="exercise-header">
@@ -215,6 +231,7 @@
                     {{ ex3.instruction or ex3.rubric or "दिए गए आलेख को ध्यानपूर्वक पढ़िए और नीचे दिए गए दो शीर्षकों के अंतर्गत संक्षिप्त नोट बनाइए।" }}
                 </div>
 
+                <!-- Passage Box -->
                 <div class="reading-passage-box">
                     {% if ex3.passage_title %}
                     <h4 class="passage-title">{{ ex3.passage_title }}</h4>
@@ -234,6 +251,7 @@
                     </div>
                 </div>
 
+                <!-- Headings and Lines -->
                 <div class="note-making-form">
                     {% for h in ex3.headings %}
                     <div class="heading-note-group">
@@ -258,18 +276,21 @@
                 </div>
             </div>
 
-            <!-- EXERCISE 4 (अभ्यास 4) -->
+            <!-- ========================================================
+                 EXERCISE 4 (अभ्यास 4) - 3-Option MCQs [6 Marks]
+                 ======================================================== -->
             {% set ex4 = paper.exercises[3] %}
             <div class="exercise-block" id="ex4-block">
                 <div class="exercise-header">
-                    <h3>{{ ex4.title or ex4.exercise_title or "अभ्यास 4: बहुविकल्पीय प्रश्न (MCQs)" }}</h3>
+                    <h3>{{ ex4.title or ex4.exercise_title or "अभ्यास 4: बहुविकल्पीय प्रश्न (Multiple Choice Questions)" }}</h3>
                     <span class="marks-badge">[{{ ex4.total_marks or ex4.marks or 6 }} Marks]</span>
                 </div>
 
                 <div class="rubric-instruction">
-                    {{ ex4.instruction or ex4.rubric or "दिए गए ब्लॉग को पढ़िए और नीचे दिए गए प्रश्नों 10–15 के लिए सही उत्तर (A, B या C) चुनिए।" }}
+                    {{ ex4.instruction or ex4.rubric or "दिए गए ब्लॉग / आलेख को पढ़िए और नीचे दिए गए प्रश्नों 10–15 के लिए सही उत्तर (A, B या C) चुनिए।" }}
                 </div>
 
+                <!-- Passage Box -->
                 <div class="reading-passage-box">
                     {% if ex4.passage_title %}
                     <h4 class="passage-title">{{ ex4.passage_title }}</h4>
@@ -289,6 +310,7 @@
                     </div>
                 </div>
 
+                <!-- MCQs Grid -->
                 <div class="mcq-questions-grid">
                     {% for q in ex4.questions %}
                     <div class="mcq-card">
@@ -310,7 +332,9 @@
                 </div>
             </div>
 
-            <!-- EXERCISE 5 (अभ्यास 5) -->
+            <!-- ========================================================
+                 EXERCISE 5 (अभ्यास 5) - Informal Email Writing [15 Marks]
+                 ======================================================== -->
             {% set ex5 = paper.exercises[4] %}
             <div class="exercise-block" id="ex5-block">
                 <div class="exercise-header">
@@ -346,7 +370,9 @@
                 </div>
             </div>
 
-            <!-- EXERCISE 6 (अभ्यास 6) -->
+            <!-- ========================================================
+                 EXERCISE 6 (अभ्यास 6) - Discursive / Formal Writing [15 Marks]
+                 ======================================================== -->
             {% set ex6 = paper.exercises[5] %}
             <div class="exercise-block" id="ex6-block">
                 <div class="exercise-header">
@@ -393,7 +419,7 @@
                 </div>
             </div>
 
-            <!-- Floating Evaluation Bar -->
+            <!-- Bottom Floating Evaluation Bar (Interactive Mode Only) -->
             {% if mode == 'interactive' %}
             <div class="submit-evaluation-bar no-print">
                 <div class="eval-info">
@@ -497,7 +523,9 @@
 
         {% else %}
 
-        <!-- MODE: MARK SCHEME -->
+        <!-- ==========================================================
+             MODE: MARK SCHEME (Cambridge Marking Guidelines & Keys)
+             ========================================================== -->
         <div class="markscheme-container">
             <div class="ms-header">
                 <div style="font-size: 13px; font-weight: 800; color: var(--crimson); letter-spacing: 0.5px;">
@@ -509,6 +537,7 @@
                 </div>
             </div>
 
+            <!-- Cambridge Assessment Generic Marking Criteria Tables for Extended Writing -->
             <div class="generic-criteria-card">
                 <h3>Cambridge Assessment Extended Writing Assessment Criteria (Exercises 5 &amp; 6)</h3>
                 <p style="font-size: 13.5px; color: var(--charcoal-700);">
@@ -537,6 +566,7 @@
                 </div>
             </div>
 
+            <!-- Detailed Answers for Each Exercise from Paper Definition -->
             {% for ex in paper.exercises %}
             <div class="ms-exercise-card">
                 <div class="ms-ex-header">
@@ -657,5 +687,5 @@
     </div>
 
     <script src="/static/js/main.js"></script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7310c427d10faff',t:'MTc5ODgwMTUxNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7310c427d10faff',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
